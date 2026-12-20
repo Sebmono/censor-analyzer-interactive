@@ -46,6 +46,17 @@ impl ImageGraph {
             h: self.h
         }
     }
+    /// The sheet as RGBA bytes, row by row, ready for a canvas.
+    pub fn rgba(&self) -> Vec<u8> {
+        let mut out = Vec::with_capacity((self.w * self.h * 4) as usize);
+        for p in self.buffer.pixels() {
+            out.extend_from_slice(&[p.0[0], p.0[1], p.0[2], 255]);
+        }
+        out
+    }
+    pub fn size(&self) -> (u32, u32) {
+        (self.w, self.h)
+    }
     pub fn put_pixel<T: GraphPixel>(&mut self, x: i32, y: i32, c: T) {
         if x < 0 || y < 0 {
             return;

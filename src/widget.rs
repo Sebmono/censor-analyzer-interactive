@@ -751,6 +751,29 @@ impl ChromaLightnessHueWidget {
     pub fn new(w1: i32, hh1: i32, w2: i32, h2: i32) -> Self {
         Self { w1, hh1, w2, h2 }
     }
+    /// The LI-HUE frame: x, y, w, h.
+    pub fn li_hue_frame(&self, x0: i32, y0: i32) -> (i32, i32, i32, i32) {
+        (x0 + self.w1 + 1, y0, self.w2, self.h2)
+    }
+    /// Each colour's disc in the LI-HUE plot, in palette order:
+    /// top-left x, top-left y, diameter.
+    pub fn li_hue_points(&self, palette: &Palette, x0: i32, y0: i32) -> Vec<(i32, i32, i32)> {
+        let (x0, y0, _, _) = self.li_hue_frame(x0, y0);
+        let x_offset = 5;
+        let y_offset = 5;
+        let inner_x = x0 + x_offset + 1;
+        let inner_y = y0 + y_offset + 1;
+        let inner_w = self.w2 - 2 * x_offset - 2;
+        let inner_h = self.h2 - 2 * y_offset - 2;
+        let dd = ((48. / f32::sqrt(palette.n as f32)) as i32).clip(1, 7);
+        (0..palette.n).map(|i| {
+            let c = palette.cam16[i];
+            let x = ((c.J / 100. * (inner_w - 1) as f32) as i32).clip(0, inner_w - 1);
+            let h = (f32::atan2(c.b, c.a) / (2. * PI)).cyclic_clip(1.);
+            let y = ((h * (inner_h - 1) as f32) as i32).clip(0, inner_h - 1);
+            (inner_x + x - dd / 2, inner_y + inner_h - 1 - y - dd / 2, dd)
+        }).collect()
+    }
 }
 impl Widget for ChromaLightnessHueWidget {
     fn render<CP: CacheProvider, C: AsRef<RwLock<CP>>+Clone, GP: GraphProvider<RGB255>, G: AsRef<RwLock<GP>>+Clone, I: AsRef<CAT16Illuminant>+Clone, PR: AsRef<Palette>+Clone, F: AsRef<Font>+Clone>(&self,
@@ -798,7 +821,6 @@ impl Widget for ChromaLightnessHueWidget {
         let y_offset = 5;
         let inner_x = x0 + x_offset;
         let inner_y = y0 + y_offset;
-        let inner_w = self.w2 - 2 * x_offset;
         let inner_h = self.h2 - 2 * y_offset;
         let dd = ((48. / f32::sqrt(palette.n as f32)) as i32).clip(1, 7);
         for i in 1..6 {
@@ -824,21 +846,14 @@ impl Widget for ChromaLightnessHueWidget {
         );
         let mut marks = vec![0; self.w2 as usize];
         let inner_x = inner_x + 1;
-        let inner_y = inner_y + 1;
-        let inner_w = inner_w - 2;
-        let inner_h = inner_h - 2;
+        let points = self.li_hue_points(palette, x0 - self.w1 - 1, y0);
         for i in 0..palette.n {
-            let c = palette.cam16[i];
-            let x = ((c.J / 100. * (inner_w - 1) as f32) as i32).clip(0, inner_w - 1);
-            let h = (f32::atan2(c.b, c.a) / (2. * PI)).cyclic_clip(1.);
-            let y = ((h * (inner_h - 1) as f32) as i32).clip(0, inner_h - 1);
-            graph.as_ref().write().unwrap().disc(
-                inner_x + x - dd / 2, inner_y + inner_h - 1 - y - dd / 2,
-                dd, palette.rgb[i]
-            );
+            let (px, py, _) = points[i];
+            let x = px + dd / 2 - inner_x;
+            graph.as_ref().write().unwrap().disc(px, py, dd, palette.rgb[i]);
             if i == palette.bl {
                 graph.as_ref().write().unwrap().circle(
-                    inner_x + x - dd / 2 - 1, inner_y + inner_h - 1 - y - dd / 2 - 1,
+                    px - 1, py - 1,
                     dd + 1, palette.bg_rgb, None
                 );
             }
@@ -897,6 +912,15 @@ pub struct LightnessChromaComponentsWidget {
 impl LightnessChromaComponentsWidget {
     pub fn new(w: i32, h: i32) -> Self {
         Self { w, h }
+    }
+    pub fn size(&self) -> (i32, i32) {
+        (self.w, self.h)
+    }
+    /// The row of each colour that fits, in palette order: index, x, y, w, h.
+    pub fn rows(&self, palette: &Palette, x0: i32, y0: i32) -> Vec<(usize, i32, i32, i32, i32)> {
+        let hh = (self.h / palette.n as i32).clip(1, 6);
+        let n = ((self.h + 1) / (hh + 1)) as usize;
+        (0..palette.n.min(n)).map(|i| (i, x0, y0 + (hh + 1) * i as i32, self.w, hh)).collect()
     }
 }
 impl Widget for LightnessChromaComponentsWidget {

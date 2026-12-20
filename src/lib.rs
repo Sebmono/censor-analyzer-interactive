@@ -12,6 +12,7 @@ pub mod cache;
 pub mod graph;
 pub mod widget;
 pub mod analyse;
+pub mod layout;
 pub mod loader;
 pub mod metadata;
 #[cfg(not(target_arch = "wasm32"))]

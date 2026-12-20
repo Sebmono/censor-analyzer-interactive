@@ -9,6 +9,7 @@ use crate::text::*;
 use crate::graph::*;
 use crate::cache::*;
 use crate::widget::*;
+use crate::layout::*;
 use crate::metadata;
 
 use std::f32::consts::PI;
@@ -16,6 +17,53 @@ use std::f32::consts::PI;
 use std::sync::Arc;
 use std::sync::RwLock;
 use std::rc::Rc;
+
+const SHEET_W: i32 = 640;
+const SHEET_H: i32 = 432;
+const INNER_X: i32 = 17;
+const INNER_Y: i32 = 16;
+const INNER_W: i32 = 610;
+const INNER_H: i32 = 406;
+
+/// Background, inner panel and the header and footer text.
+fn draw_header(graph: &mut ImageGraph, palette: &Palette, T: f32, font: &Font) {
+    let (w, h) = (SHEET_W, SHEET_H);
+    graph.block(0, 0, w, h, palette.bg_rgb);
+    graph.block(INNER_X, INNER_Y, INNER_W, INNER_H, palette.bl_rgb);
+    graph.text(&format!("= CENSOR v{} - PALETTE ANALYSER =", metadata::VERSION),
+               w / 2, 2, TextAnchor::n(), font,
+               palette.tl_rgb);
+    let count = format!("Unique colours in palette: {}", palette.n);
+    graph.text(&count, 2, 2, TextAnchor::nw(), font, palette.tl_rgb);
+    graph.text(&format!("Internal similarity: {:.2}", palette.internal_similarity()),
+               2 + font.str_width(&count) + 8, 2, TextAnchor::nw(), font,
+               palette.tl_rgb);
+    graph.text("Colour difference: CAM16UCS",
+               w - 2, 2, TextAnchor::ne(), font,
+               palette.tl_rgb);
+    graph.text(&format!("Illuminant: D(T={:.2}°K)", T),
+               w - 2, 9, TextAnchor::ne(), font,
+               palette.tl_rgb);
+    graph.text(metadata::REPO,
+               w - 3, h - 2, TextAnchor::se(), font,
+               palette.tl_rgb);
+}
+
+/// The LI-HUE widget and where it sits.
+fn chrlihue_placement() -> (ChromaLightnessHueWidget, i32, i32) {
+    (ChromaLightnessHueWidget::new(46, 37, 130, 109), INNER_X + 352, INNER_Y + 96)
+}
+
+/// The LI/CHR bars and where they sit: widget, x, y, label y.
+fn comps_placement(palette_n: usize) -> (LightnessChromaComponentsWidget, i32, i32, i32) {
+    let x = INNER_X + 533;
+    let w = 74;
+    if palette_n <= 64 {
+        (LightnessChromaComponentsWidget::new(w, INNER_H - 83), x, INNER_Y + 82, INNER_Y + 83)
+    } else {
+        (LightnessChromaComponentsWidget::new(w, INNER_H - 9), x, INNER_Y + 7, INNER_Y + 3)
+    }
+}
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn analyse_multithreaded(
@@ -35,30 +83,7 @@ pub fn analyse_multithreaded(
     if let Some(ref profile) = colours.icc_profile {
         graph = graph.with_icc_profile(profile.clone());
     }
-    graph.block(0, 0, w, h, palette.bg_rgb);
-
-    let inner_x = 17;
-    let inner_y = 16;
-    let inner_w = 610;
-    let inner_h = 406;
-
-    graph.block(inner_x, inner_y, inner_w, inner_h, palette.bl_rgb);
-
-    graph.text(&format!("= CENSOR v{} - PALETTE ANALYSER =", metadata::VERSION),
-               w / 2, 2, TextAnchor::n(), font.as_ref(),
-               palette.tl_rgb);
-    graph.text(&format!("Unique colours in palette: {}", palette.n),
-               2, 2, TextAnchor::nw(), font.as_ref(),
-               palette.tl_rgb);
-    graph.text("Colour difference: CAM16UCS",
-               w - 2, 2, TextAnchor::ne(), font.as_ref(),
-               palette.tl_rgb);
-    graph.text(&format!("Illuminant: D(T={:.2}°K)", T),
-               w - 2, 9, TextAnchor::ne(), font.as_ref(),
-               palette.tl_rgb);
-    graph.text(metadata::REPO,
-               w - 3, h - 2, TextAnchor::se(), font.as_ref(),
-               palette.tl_rgb);
+    draw_header(&mut graph, &palette, T, font.as_ref());
 
     fn init_state<'a, T: GraphPixel>(
                 graph: &'a mut ImageGraph,
@@ -152,40 +177,24 @@ pub fn analyse_singlethreaded<CP: CacheProvider, C: AsRef<RwLock<CP>>+Clone, FR:
             cache: C, font: FR, grey_ui: bool,
             fname: String, verbose: bool) {
     if verbose { eprintln!("Starting analysis."); }
+    let graph = render_with(&colours.colours, T, cache, font, grey_ui, colours.icc_profile.clone(), verbose);
+    if verbose { eprintln!("Saving..."); }
+    graph.save(fname).unwrap();
+}
+
+/// Draws the whole sheet on one thread.
+pub fn render_with<CP: CacheProvider, C: AsRef<RwLock<CP>>+Clone, FR: AsRef<Font>+Clone>(
+            colours: &[RGB255], T: f32,
+            cache: C, font: FR, grey_ui: bool,
+            icc_profile: Option<img_parts::Bytes>, verbose: bool) -> ImageGraph {
     let ill = CAT16Illuminant::new(CIExy::from_T(T));
-    let palette = Palette::new(colours.colours.clone(), &ill, grey_ui);
+    let palette = Palette::new(colours.to_vec(), &ill, grey_ui);
 
-    let w: i32 = 640;
-    let h: i32 = 432;
-
-    let mut graph = ImageGraph::new(w as u32, h as u32);
-    if let Some(ref profile) = colours.icc_profile {
-        graph = graph.with_icc_profile(profile.clone());
+    let mut graph = ImageGraph::new(SHEET_W as u32, SHEET_H as u32);
+    if let Some(profile) = icc_profile {
+        graph = graph.with_icc_profile(profile);
     }
-    graph.block(0, 0, w, h, palette.bg_rgb);
-
-    let inner_x = 17;
-    let inner_y = 16;
-    let inner_w = 610;
-    let inner_h = 406;
-
-    graph.block(inner_x, inner_y, inner_w, inner_h, palette.bl_rgb);
-
-    graph.text(&format!("= CENSOR v{} - PALETTE ANALYSER =", metadata::VERSION),
-               w / 2, 2, TextAnchor::n(), font.as_ref(),
-               palette.tl_rgb);
-    graph.text(&format!("Unique colours in palette: {}", palette.n),
-               2, 2, TextAnchor::nw(), font.as_ref(),
-               palette.tl_rgb);
-    graph.text("Colour difference: CAM16UCS",
-               w - 2, 2, TextAnchor::ne(), font.as_ref(),
-               palette.tl_rgb);
-    graph.text(&format!("Illuminant: D(T={:.2}°K)", T),
-               w - 2, 9, TextAnchor::ne(), font.as_ref(),
-               palette.tl_rgb);
-    graph.text(metadata::REPO,
-               w - 3, h - 2, TextAnchor::se(), font.as_ref(),
-               palette.tl_rgb);
+    draw_header(&mut graph, &palette, T, font.as_ref());
 
     let graph_rw = Rc::new(RwLock::new(graph));
     analyse_main(
@@ -195,9 +204,41 @@ pub fn analyse_singlethreaded<CP: CacheProvider, C: AsRef<RwLock<CP>>+Clone, FR:
         |_|{},
         verbose
     );
+    let graph = graph_rw.read().unwrap().clone();
+    graph
+}
 
-    if verbose { eprintln!("Saving..."); }
-    graph_rw.write().unwrap().save(fname).unwrap();
+/// Renders the analysis sheet and reports where its interactive charts are.
+/// `cacher` keeps the colour-space plots between calls, so later renders of
+/// an edited palette are much faster than the first.
+pub fn render(colours: &[RGB255], T: f32, grey_ui: bool,
+              cacher: &mut BigCacher, font: &Font) -> (ImageGraph, Layout) {
+    let ill = CAT16Illuminant::new(CIExy::from_T(T));
+    let graph = {
+        let provider = SinglethreadedCacheProvider::new(T, &ill, cacher);
+        let cache = Rc::new(RwLock::new(provider));
+        render_with(colours, T, cache, Rc::new(font.clone()), grey_ui, None, false)
+    };
+    let palette = Palette::new(colours.to_vec(), &ill, grey_ui);
+
+    let mut targets = vec![];
+    let mut regions = vec![];
+
+    let (chrlihue, x, y) = chrlihue_placement();
+    let (fx, fy, fw, fh) = chrlihue.li_hue_frame(x, y);
+    regions.push(ChartRegion { chart: Chart::LiHue, x: fx, y: fy, w: fw, h: fh });
+    for (index, (px, py, d)) in chrlihue.li_hue_points(&palette, x, y).into_iter().enumerate() {
+        targets.push(HitTarget { chart: Chart::LiHue, index, x: px - 1, y: py - 1, w: d + 2, h: d + 2 });
+    }
+
+    let (comps, x, y, _) = comps_placement(palette.n);
+    let (cw, ch) = comps.size();
+    regions.push(ChartRegion { chart: Chart::LiChr, x, y, w: cw, h: ch });
+    for (index, rx, ry, rw, rh) in comps.rows(&palette, x, y) {
+        targets.push(HitTarget { chart: Chart::LiChr, index, x: rx, y: ry, w: rw, h: rh });
+    }
+
+    (graph, Layout { width: SHEET_W, height: SHEET_H, targets, regions })
 }
 
 fn just_run<CP: CacheProvider, C: AsRef<RwLock<CP>>+Clone, FR: AsRef<Font>+Clone>(
@@ -392,27 +433,14 @@ fn analyse_main
         isocubes.render(graph, cache, palette, ill, font, isocubes_x, inner_y + 1);
     }));
 
-    let chrlihue_x = inner_x + 352;
-    let chrlihue_y = inner_y + 96;
-    let chrlihue_w1 = 46;
-    let chrlihue_hh1 = 37;
-    let chrlihue_w2 = 130;
-    let chrlihue_h2 = 109;
-    let chrlihue = ChromaLightnessHueWidget::new(chrlihue_w1, chrlihue_hh1, chrlihue_w2, chrlihue_h2);
+    let (chrlihue, chrlihue_x, chrlihue_y) = chrlihue_placement();
     state = compute(state, Box::new(move |graph, cache, palette, ill, font| {
         chrlihue.render(graph, cache, palette, ill, font, chrlihue_x, chrlihue_y);
     }));
 
-    let comps_x = inner_x + 533;
-    let mut comps_y = inner_y + 7;
-    let comps_w = 74;
-    let mut comps_h = inner_h - 9;
-    let mut comps_ty = inner_y + 3;
+    let (comps, comps_x, comps_y, comps_ty) = comps_placement(palette_n);
 
     if palette_n <= 64 {
-        comps_y = inner_y + 82;
-        comps_h = inner_h - 83;
-        comps_ty = inner_y + 83;
 
         let mixes_x = inner_x + 533;
         let mixes_xn = 7;
@@ -436,7 +464,6 @@ fn analyse_main
             HorizontalTextAnchor::Center, font.as_ref(),
             palette.as_ref().bl_rgb
         );
-        let comps = LightnessChromaComponentsWidget::new(comps_w, comps_h);
         comps.render(graph, cache, palette, ill, font, comps_x, comps_y);
     }));
 
