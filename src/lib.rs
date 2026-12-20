@@ -5,6 +5,7 @@
 
 pub mod util;
 pub mod colour;
+pub mod edit;
 pub mod palette;
 pub mod text;
 pub mod cache;
