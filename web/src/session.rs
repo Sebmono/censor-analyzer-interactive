@@ -182,7 +182,7 @@ impl Session {
     pub fn export_png_32x(&self) -> Vec<u8> {
         let colours = self.colours();
         let mut img = image::RgbImage::new(32 * colours.len() as u32, 32);
-        for (x, y, p) in img.enumerate_pixels_mut() {
+        for (x, _, p) in img.enumerate_pixels_mut() {
             let c = colours[(x / 32) as usize];
             *p = image::Rgb([c.r, c.g, c.b]);
         }
