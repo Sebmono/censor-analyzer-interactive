@@ -71,28 +71,44 @@ test('Escape closes a popup without changing anything', async ({ page }) => {
   expect(await hexes(page)).toEqual(before);
 });
 
-test('LI/CHR popup edits by RGB and by lightness/chroma; the button applies', async ({ page }) => {
+test('LI/CHR popup edits lightness and chroma only; the button applies', async ({ page }) => {
   await ready(page);
   await openPopup(page, 'lichr', 9);
-  for (const id of ['#pop-lightness', '#pop-chroma', '#pop-r', '#pop-g', '#pop-b', '#pop-hex']) {
-    await expect(page.locator(id)).toBeVisible();
+  await expect(page.locator('#pop-lightness')).toBeVisible();
+  await expect(page.locator('#pop-chroma')).toBeVisible();
+  for (const id of ['#pop-hue', '#pop-r', '#pop-g', '#pop-b', '#pop-hex']) {
+    await expect(page.locator(id)).toBeHidden();
   }
-  await expect(page.locator('#pop-hue')).toBeHidden();
+  await page.locator('#pop-chroma').fill('0');
+  await page.locator('#pop-apply').click();
+  await expect(page.locator('#popup')).toBeHidden();
+  // Chroma 0 is neutral for the analysis white point (D65 by default).
+  const grey = (await hexes(page))[9];
+  const chroma = await page.evaluate((h) => JSON.parse(window.censorApp.describe(h)).chroma, grey);
+  expect(chroma).toBeLessThan(1.5);
+});
+
+async function openSwatch(page, index) {
+  await page.locator(`#swatch-list button[data-index="${index}"]`).click();
+  await expect(page.locator('#popup')).toBeVisible();
+  await expect(page.locator('#popup')).toHaveAttribute('data-chart', 'rgb');
+}
+
+test('clicking a palette swatch edits only RGB and hex', async ({ page }) => {
+  await ready(page);
+  await openSwatch(page, 9);
+  for (const id of ['#pop-r', '#pop-g', '#pop-b', '#pop-hex']) await expect(page.locator(id)).toBeVisible();
+  for (const id of ['#pop-lightness', '#pop-hue', '#pop-chroma']) await expect(page.locator(id)).toBeHidden();
   await page.locator('#pop-r').fill('10');
   await page.locator('#pop-g').fill('120');
   await page.locator('#pop-b').fill('130');
   await expect(page.locator('#pop-hex')).toHaveValue('#0a7882');
-  await page.locator('#pop-apply').click();
+  await page.locator('#pop-b').press('Enter');
   expect((await hexes(page))[9]).toBe('0a7882');
-
-  await openPopup(page, 'lichr', 9);
-  await page.locator('#pop-chroma').fill('0');
-  await page.locator('#pop-chroma').press('Enter');
-  // Chroma 0 is neutral for the analysis white point (5500 K by default),
-  // which is not R = G = B on an sRGB screen, so check the measured chroma.
-  const grey = (await hexes(page))[9];
-  const chroma = await page.evaluate((h) => JSON.parse(window.censorApp.describe(h)).chroma, grey);
-  expect(chroma).toBeLessThan(1.5);
+  await openSwatch(page, 9);
+  await page.locator('#pop-hex').fill('#123456');
+  await page.locator('#pop-apply').click();
+  expect((await hexes(page))[9]).toBe('123456');
 });
 
 test('Ctrl+Z undoes back to the start and Ctrl+Y redoes', async ({ page }) => {
@@ -121,7 +137,7 @@ test('Ctrl+Z undoes back to the start and Ctrl+Y redoes', async ({ page }) => {
 test('a duplicate colour is refused with a message', async ({ page }) => {
   await ready(page);
   const before = await hexes(page);
-  await openPopup(page, 'lichr', 1);
+  await openSwatch(page, 1);
   await page.locator('#pop-hex').fill('#' + before[0]);
   await page.locator('#pop-apply').click();
   await expect(page.locator('#pop-note')).toContainText('already');
@@ -164,7 +180,8 @@ test('opens with the D65 white point', async ({ page }) => {
 
 test('the current palette sits directly under the sheet', async ({ page }) => {
   await ready(page);
-  await expect(page.locator('#stage + #swatch-list')).toHaveCount(1);
+  await expect(page.locator('#stage + .palette-strip #swatch-list')).toHaveCount(1);
+  await expect(page.locator('.palette-strip')).toContainText('Current palette');
   await expect(page.locator('#swatch-list li')).toHaveCount(32);
 });
 
@@ -189,4 +206,30 @@ test.describe('on a phone', () => {
     expect(pop.x).toBeGreaterThanOrEqual(0);
     expect(pop.x + pop.width).toBeLessThanOrEqual(400);
   });
+});
+
+test.describe('palette strip on a phone', () => {
+  test.use({ viewport: { width: 412, height: 860 } });
+  test('32 colours fit one row; swatches never get narrower than that; long palettes wrap', async ({ page }) => {
+    await ready(page);
+    const widths = async () => page.locator('#swatch-list button').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
+    let boxes = await widths();
+    expect(new Set(boxes.map((b) => Math.round(b.top))).size).toBe(1);
+    const many = Array.from({ length: 96 }, (_, i) => (i * 2731 + 65793).toString(16).padStart(6, '0').slice(-6)).join(' ');
+    await page.locator('#hex-input').fill(many);
+    await page.locator('#load-hex').click();
+    await expect(page.locator('#swatch-list button')).toHaveCount(96);
+    boxes = await widths();
+    expect(Math.min(...boxes.map((b) => b.width))).toBeGreaterThanOrEqual(11.7);
+    expect(new Set(boxes.map((b) => Math.round(b.top))).size).toBeGreaterThan(1);
+  });
+});
+
+test('the footer links to this repository with the GitHub mark, on its own line', async ({ page }) => {
+  await ready(page);
+  const link = page.locator('.foot a[href="https://github.com/Sebmono/censor-analyzer-interactive"]');
+  await expect(link).toHaveCount(1);
+  await expect(link.locator('svg')).toHaveCount(1);
+  const lines = await page.locator('.foot p').count();
+  expect(lines).toBe(2);
 });

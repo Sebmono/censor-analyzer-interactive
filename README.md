@@ -8,10 +8,11 @@ Edit a pixel-art palette directly on [censor](https://github.com/Quickmarble/cen
 
 ## What it does
 
-The page shows censor's full analysis sheet for your palette: close colours, internal similarity, lightness and hue plots, spectral and temperature distributions, useful mixes, complementaries and the rest. Two of its charts are editors:
+The page shows censor's full analysis sheet for your palette: close colours, internal similarity, lightness and hue plots, spectral and temperature distributions, useful mixes, complementaries and the rest. You can edit colours in three places:
 
 - **LI-HUE plot** (lightness across, hue up the side): click a colour to change its **lightness** and **hue**. Its chroma stays the same.
-- **LI/CHR bars** (one row per colour, lightness on the left, chroma on the right): click a colour to change its **lightness** and **chroma (saturation)**, or type exact **R, G, B** or **hex** values.
+- **LI/CHR bars** (one row per colour, lightness on the left, chroma on the right): click a colour to change its **lightness** and **chroma (saturation)**. Its hue stays the same.
+- **Current palette** strip, right under the sheet: click a colour to type exact **R, G, B** or **hex** values.
 
 Hover either chart and it lights up with a moving dashed outline, and the colour under the cursor gets a ring and its hex code, so you can see what you're about to click.
 
@@ -19,18 +20,19 @@ The **internal similarity** score is printed in the sheet's header, next to the 
 
 ## How to use it
 
-1. **Load a palette** from the panel on the right: paste hex codes, type a Lospec palette name (such as `dawnbringer-32`) or its URL, or pick an image (every opaque pixel colour becomes a palette entry, up to 256). The page opens with DawnBringer 32.
-2. **Hover** the LI-HUE plot or the LI/CHR bars, then **click** a colour. The palette itself is shown as a strip right under the sheet. On a phone, the editor opens below the sheet so it doesn't cover it.
-3. Drag the sliders or type values. The two swatches show the current and the new colour.
+1. **Load a palette** from the panel beside the sheet (below it on a phone): paste hex codes, type a Lospec palette name (such as `dawnbringer-32`) or its URL, or pick an image (every opaque pixel colour becomes a palette entry, up to 256). The page opens with DawnBringer 32.
+2. **Hover** the LI-HUE plot or the LI/CHR bars and **click** a colour, or click a colour in the **Current palette** strip.
+3. Drag the sliders or type values. The two swatches at the top of the editor show the current and the new colour. On a computer, the chart editors open beside the colour you clicked and the RGB editor opens under the palette strip; on a phone, every editor opens below the sheet so it doesn't cover the charts.
 4. Press **Enter** or **Apply** to make the change; **Esc** or **Cancel** to leave it.
-5. **Ctrl+Z** (Cmd+Z on a Mac) undoes the last change and **Ctrl+Y** (Cmd+Y, or Cmd+Shift+Z) redoes it. Every change since the page opened is kept, so you can undo all the way back to where you started. Loading a new palette is a change too.
-6. **Save** with **Save PNG (32x)**, a row of 32×32 swatches, or **Save JSON**, in Lospec's format: `{"name": "...", "author": "", "colors": ["rrggbb", ...]}`.
+5. **Ctrl+Z** (Cmd+Z on a Mac) undoes the last change and **Ctrl+Y** (Cmd+Y, or Cmd+Shift+Z) redoes it. The **Undo** and **Redo** buttons do the same. Every change since the page opened is kept, so you can undo all the way back to where you started. Loading a new palette is a change too.
+6. **Save** with **Save PNG (32x)**, a row of 32×32 swatches, or **Save JSON**, in Lospec's format: `{"name": "...", "author": "", "colors": ["rrggbb", ...]}`. The file is named after **Palette name**.
 
 ### Things to know
 
 - Lightness, chroma and hue are measured the way censor measures them: CAM16-UCS, under the chosen white point. They are not HSL or HSB values, so they won't match the numbers in Aseprite or Photoshop.
-- If a lightness or hue change asks for a colour outside sRGB, the app keeps the lightness and hue you asked for and lowers chroma until the colour fits, and the popup tells you.
+- If a lightness, hue or chroma change asks for a colour outside sRGB, the app keeps the lightness and hue you asked for and lowers chroma until the colour fits, and the editor tells you.
 - The app analyses under a **D65** white point, the white a monitor shows. censor itself defaults to 5500 K, which is a little warmer, so colours that look neutral on screen read slightly blue there. You can switch between D65, 5500 K and D50 under **White point**. Changing it doesn't change your colours and isn't part of the undo history.
+- The Current palette strip keeps every colour on one row while each swatch can stay at least as wide as DawnBringer 32's swatches on a 412px-wide phone (about 12px). Longer palettes, or narrower screens, wrap onto more rows instead of shrinking the swatches further.
 - A palette can't contain the same colour twice, so an edit that would duplicate another colour is refused.
 - Everything runs in your browser and nothing you load or edit is uploaded. The page fetches its fonts from Google Fonts, and palettes from Lospec when you ask it to.
 
@@ -69,6 +71,8 @@ npm ci && npx playwright test       # the page, in a real browser
 ```
 
 On Windows, `PW_CHANNEL=msedge npx playwright test` runs the browser tests in your installed Edge instead of downloading Chromium. On Windows with the GNU Rust toolchain, a C compiler (such as MSYS2's `mingw-w64-x86_64-gcc`) must be on `PATH` to build censor's command-line tool.
+
+`node scripts/screenshot.mjs msedge` regenerates `docs/screenshot.png` from the built app.
 
 Pushing to `main` runs the tests and publishes `www/` to GitHub Pages (`.github/workflows/pages.yml`).
 

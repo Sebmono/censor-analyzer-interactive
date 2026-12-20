@@ -95,14 +95,38 @@ function updateChrome() {
   const n = app.changes();
   $('changes').textContent = n === 0 ? 'No changes yet' : n === 1 ? '1 change' : `${n} changes`;
   const list = $('swatch-list');
-  list.style.setProperty('--cols', Math.min(32, app.hexes().length));
-  list.replaceChildren(...app.hexes().map((h) => {
+  list.replaceChildren(...app.hexes().map((h, i) => {
     const li = document.createElement('li');
-    li.style.background = `#${h}`;
-    li.title = `#${h}`;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.index = i;
+    b.style.background = `#${h}`;
+    b.title = `#${h}`;
+    b.setAttribute('aria-label', `Edit RGB of colour ${i + 1}, #${h}`);
+    li.append(b);
     return li;
   }));
+  layoutStrip();
 }
+
+// The palette strip: one row while every swatch can stay at least
+// MIN_SWATCH px wide, otherwise as few rows as that allows, evenly filled.
+const MIN_SWATCH = 11.7; // the width of DawnBringer 32 on a 412px-wide phone
+function layoutStrip() {
+  const list = $('swatch-list');
+  const n = list.children.length;
+  if (!n) return;
+  const maxCols = Math.max(1, Math.floor(list.clientWidth / MIN_SWATCH));
+  const rows = Math.ceil(n / maxCols);
+  list.style.setProperty('--cols', Math.ceil(n / rows));
+}
+const stripObserver = new ResizeObserver(layoutStrip);
+stripObserver.observe($('swatch-list'));
+
+$('swatch-list').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-index]');
+  if (b) openPopup('rgb', Number(b.dataset.index), b);
+});
 
 // ---------- hover and click on the sheet ----------
 
@@ -180,9 +204,12 @@ function openPopup(chart, index, anchor) {
   edit = { chart, index, newHex: info.hex };
   popup.dataset.chart = chart;
   $('pop-title').textContent = `Edit colour ${index + 1}, #${info.hex}`;
+  popup.querySelector('[data-for=lightness]').hidden = chart === 'rgb';
   popup.querySelector('[data-for=hue]').hidden = chart !== 'lihue';
   popup.querySelector('[data-for=chroma]').hidden = chart !== 'lichr';
-  popup.querySelector('[data-for=rgb]').hidden = chart !== 'lichr';
+  popup.querySelector('[data-for=rgb]').hidden = chart !== 'rgb';
+  document.querySelectorAll('#swatch-list .is-editing').forEach((b) => b.classList.remove('is-editing'));
+  if (chart === 'rgb') anchor.classList.add('is-editing');
   $('pop-old').style.background = `#${info.hex}`;
   setField('lightness', info.lightness);
   setField('hue', info.hue);
@@ -192,8 +219,9 @@ function openPopup(chart, index, anchor) {
   popup.hidden = false;
   positionPopup(anchor);
   setHot(null, null);
-  $('pop-lightness').focus();
-  $('pop-lightness').select();
+  const first = $(chart === 'rgb' ? 'pop-hex' : 'pop-lightness');
+  first.focus();
+  first.select();
 }
 
 const isPhone = () => matchMedia('(max-width: 760px)').matches;
@@ -207,6 +235,17 @@ function positionPopup(anchor) {
     return;
   }
   popup.classList.remove('docked');
+  const w0 = popup.offsetWidth;
+  if (anchor.closest('#swatch-list')) {
+    // Under the palette strip, lined up with the swatch.
+    const col = popup.offsetParent.getBoundingClientRect();
+    const strip = $('swatch-list').getBoundingClientRect();
+    const a = anchor.getBoundingClientRect();
+    popup.style.left = `${clamp(a.left + a.width / 2 - col.left - w0 / 2, strip.left - col.left, Math.max(strip.left - col.left, strip.right - col.left - w0))}px`;
+    popup.style.top = `${strip.bottom - col.top + 10}px`;
+    popup.scrollIntoView({ block: 'nearest' });
+    return;
+  }
   // Elsewhere: beside the colour, preferring its right (past the sheet's
   // edge if need be) so the chart stays visible, within the window.
   const col = popup.offsetParent.getBoundingClientRect();
@@ -225,9 +264,12 @@ function positionPopup(anchor) {
 
 function closePopup() {
   popup.hidden = true;
-  const back = edit && targets.find((t) => t.chart === edit.chart && t.index === edit.index);
+  document.querySelectorAll('#swatch-list .is-editing').forEach((b) => b.classList.remove('is-editing'));
+  const back = !edit ? null : edit.chart === 'rgb'
+    ? document.querySelector(`#swatch-list button[data-index="${edit.index}"]`)
+    : targets.find((t) => t.chart === edit.chart && t.index === edit.index)?.el;
   edit = null;
-  back?.el.focus({ preventScroll: true });
+  back?.focus({ preventScroll: true });
 }
 
 function previewFromFields() {
@@ -235,7 +277,6 @@ function previewFromFields() {
   const res = JSON.parse(edit.chart === 'lihue'
     ? app.preview_li_hue(edit.index, L, readField('hue'))
     : app.preview_li_chr(edit.index, L, readField('chroma')));
-  if (edit.chart === 'lichr') setRgb(res.hex);
   showNew(res.hex, res.chromaReduced ? 'Chroma lowered so the colour fits in sRGB.' : '');
 }
 

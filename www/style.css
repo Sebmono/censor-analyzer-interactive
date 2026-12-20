@@ -201,16 +201,36 @@ h1 span { color: var(--ink-2); }
 .row { display: flex; gap: 8px; }
 .row input { flex: 1; }
 .small { margin: 0; color: var(--ink-2); font-size: 14px; }
+.palette-strip { width: min(100%, calc(640px * var(--scale))); margin: 10px auto 0; }
+.strip-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin: 0 0 4px; font-size: 15px; }
+.strip-label span { color: var(--ink-2); font-size: 14px; }
 .swatch-list {
   display: grid;
   grid-template-columns: repeat(var(--cols, 32), minmax(0, 1fr));
-  width: min(100%, calc(640px * var(--scale)));
-  margin: 8px auto 0;
+  margin: 0;
   padding: 0;
   list-style: none;
   border: 1px solid #000;
 }
-.swatch-list li { height: 22px; }
+.swatch-list button {
+  display: block;
+  width: 100%;
+  height: 26px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+}
+.swatch-list button:hover, .swatch-list button:focus-visible, .swatch-list button.is-editing {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid #fff;
+  outline-offset: 0;
+  box-shadow: 0 0 0 4px #000;
+}
 
 .foot { padding: 8px max(16px, 3vw) 28px; color: var(--ink-2); font-size: 14px; }
-.foot p { max-width: 70ch; margin: 0; }
+.foot p { max-width: 70ch; margin: 0 0 4px; }
+.foot .repo { display: inline-flex; align-items: center; gap: 6px; }
+.foot .gh { fill: currentColor; flex: none; }
