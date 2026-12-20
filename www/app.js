@@ -208,8 +208,7 @@ function openPopup(chart, index, anchor) {
   popup.querySelector('[data-for=hue]').hidden = chart !== 'lihue';
   popup.querySelector('[data-for=chroma]').hidden = chart !== 'lichr';
   popup.querySelector('[data-for=rgb]').hidden = chart !== 'rgb';
-  document.querySelectorAll('#swatch-list .is-editing').forEach((b) => b.classList.remove('is-editing'));
-  if (chart === 'rgb') anchor.classList.add('is-editing');
+  markEditing(chart, index);
   $('pop-old').style.background = `#${info.hex}`;
   setField('lightness', info.lightness);
   setField('hue', info.hue);
@@ -262,9 +261,20 @@ function positionPopup(anchor) {
   popup.style.top = `${top}px`;
 }
 
+// Outline the colour being edited: in the chart it was picked from, and in
+// the palette strip.
+function markEditing(chart, index) {
+  clearEditing();
+  document.querySelector(`#swatch-list button[data-index="${index}"]`)?.classList.add('is-editing');
+  if (chart !== 'rgb') targets.find((t) => t.chart === chart && t.index === index)?.el.classList.add('is-editing');
+}
+function clearEditing() {
+  document.querySelectorAll('.is-editing').forEach((el) => el.classList.remove('is-editing'));
+}
+
 function closePopup() {
   popup.hidden = true;
-  document.querySelectorAll('#swatch-list .is-editing').forEach((b) => b.classList.remove('is-editing'));
+  clearEditing();
   const back = !edit ? null : edit.chart === 'rgb'
     ? document.querySelector(`#swatch-list button[data-index="${edit.index}"]`)
     : targets.find((t) => t.chart === edit.chart && t.index === edit.index)?.el;
@@ -331,7 +341,7 @@ popup.addEventListener('keydown', (e) => {
 
 function undo() { if (app.undo()) { closePopupQuiet(); render(); say('Undone.'); } }
 function redo() { if (app.redo()) { closePopupQuiet(); render(); say('Redone.'); } }
-function closePopupQuiet() { popup.hidden = true; edit = null; }
+function closePopupQuiet() { popup.hidden = true; edit = null; clearEditing(); }
 
 $('undo').addEventListener('click', undo);
 $('redo').addEventListener('click', redo);

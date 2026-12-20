@@ -917,8 +917,14 @@ impl LightnessChromaComponentsWidget {
         (self.w, self.h)
     }
     /// The row of each colour that fits, in palette order: index, x, y, w, h.
+    /// Height of one colour's bar. Each row also takes a 1px gap, which the
+    /// original `h / n` left out, so from about 47 colours the last rows
+    /// did not fit and those colours were left off the chart.
+    pub fn row_height(&self, n: usize) -> i32 {
+        ((self.h + 1) / n as i32 - 1).clip(1, 6)
+    }
     pub fn rows(&self, palette: &Palette, x0: i32, y0: i32) -> Vec<(usize, i32, i32, i32, i32)> {
-        let hh = (self.h / palette.n as i32).clip(1, 6);
+        let hh = self.row_height(palette.n);
         let n = ((self.h + 1) / (hh + 1)) as usize;
         (0..palette.n.min(n)).map(|i| (i, x0, y0 + (hh + 1) * i as i32, self.w, hh)).collect()
     }
@@ -932,7 +938,7 @@ impl Widget for LightnessChromaComponentsWidget {
             font: F,
             x0: i32, y0: i32) {
         let palette = palette.as_ref();
-        let hh = (self.h / palette.n as i32).clip(1, 6);
+        let hh = self.row_height(palette.n);
         let n = (self.h + 1) / (hh + 1);
         let w_empty = 4;
         let ww = (self.w - w_empty) / 2;

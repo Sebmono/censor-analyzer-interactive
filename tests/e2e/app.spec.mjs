@@ -199,6 +199,7 @@ test.describe('on a phone', () => {
   test.use({ viewport: { width: 400, height: 800 } });
   test('the popup opens below the sheet instead of over it', async ({ page }) => {
     await ready(page);
+    expect(await page.evaluate(() => { window.scrollTo(500, 0); return window.scrollX; })).toBe(0);
     await openPopup(page, 'lihue', 5);
     const stage = await page.locator('#stage').boundingBox();
     const pop = await page.locator('#popup').boundingBox();
@@ -233,3 +234,70 @@ test('the footer links to this repository with the GitHub mark, on its own line'
   const lines = await page.locator('.foot p').count();
   expect(lines).toBe(2);
 });
+
+test('the palette label reads "Click a colour to edit"', async ({ page }) => {
+  await ready(page);
+  await expect(page.locator('.strip-label span')).toHaveText('Click a colour to edit');
+});
+
+test('the colour being edited is outlined in its chart and in the strip', async ({ page }) => {
+  await ready(page);
+  for (const chart of ['lihue', 'lichr']) {
+    await openPopup(page, chart, 7);
+    await expect(page.locator(`.target[data-chart="${chart}"][data-index="7"]`)).toHaveClass(/is-editing/);
+    await expect(page.locator('.target.is-editing')).toHaveCount(1);
+    await expect(page.locator('#swatch-list button[data-index="7"]')).toHaveClass(/is-editing/);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.is-editing')).toHaveCount(0);
+  }
+});
+
+// 128 distinct colours.
+const BIG = Array.from({ length: 128 }, (_, i) => (((i * 2654435761) >>> 8) & 0xffffff).toString(16).padStart(6, '0')).join(' ');
+
+for (const [name, viewport] of [['desktop', { width: 1280, height: 900 }], ['phone', { width: 412, height: 860 }]]) {
+  test.describe(`128 colours on ${name}`, () => {
+    test.use({ viewport });
+    test('every colour is on both charts and the strip, nothing overflows, edits work', async ({ page }) => {
+      await ready(page);
+      await page.locator('#hex-input').fill(BIG);
+      await page.locator('#load-hex').click();
+      expect(await page.evaluate(() => window.censorApp.hexes().length)).toBe(128);
+      await expect(page.locator('.target[data-chart="lihue"]')).toHaveCount(128);
+      await expect(page.locator('.target[data-chart="lichr"]')).toHaveCount(128);
+      await expect(page.locator('#swatch-list button')).toHaveCount(128);
+
+      const sw = await page.locator('#swatch-list button').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
+      expect(Math.min(...sw.map((b) => b.width))).toBeGreaterThanOrEqual(11.7);
+      const strip = await page.locator('#swatch-list').boundingBox();
+      for (const b of sw) expect(b.right).toBeLessThanOrEqual(strip.x + strip.width + 0.5);
+
+      expect(await page.evaluate(() => { window.scrollTo(500, 0); return window.scrollX; })).toBe(0);
+
+      // Bar rows stay inside the LI/CHR chart and don't overlap.
+      const rows = await page.locator('.target[data-chart="lichr"]').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
+      const region = await page.locator('.region[data-chart="lichr"]').boundingBox();
+      rows.sort((a, b) => a.top - b.top);
+      for (let i = 0; i < rows.length; i++) {
+        expect(rows[i].bottom).toBeLessThanOrEqual(region.y + region.height + 0.5);
+        if (i) expect(rows[i].top).toBeGreaterThanOrEqual(rows[i - 1].bottom - 0.5);
+      }
+
+      // Edit the last colour through each editor.
+      const before = await hexes(page);
+      await openPopup(page, 'lichr', 127);
+      await page.locator('#pop-chroma').fill('0');
+      await page.locator('#pop-chroma').press('Enter');
+      const afterBar = await hexes(page);
+      expect(afterBar[127]).not.toBe(before[127]);
+      await openSwatch(page, 120);
+      await page.locator('#pop-hex').fill('#010203');
+      await page.locator('#pop-hex').press('Enter');
+      expect((await hexes(page))[120]).toBe('010203');
+      const popup = await page.locator('#popup').boundingBox();
+      expect(popup).toBeNull();
+      await page.keyboard.press('Control+z');
+      expect(await hexes(page)).toEqual(afterBar);
+    });
+  });
+}

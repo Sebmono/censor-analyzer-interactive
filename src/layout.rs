@@ -119,4 +119,30 @@ mod tests {
         let drawn = (start..start + 60).any(|x| (2..9).any(|y| px(&rgba, 640, x, y) != bg));
         assert!(drawn, "no text right of the colour count");
     }
+
+    fn distinct(n: usize) -> Vec<RGB255> {
+        (0..n as u32)
+            .map(|i| {
+                let v = i.wrapping_mul(2_654_435_761u32) >> 8;
+                RGB255::new((v >> 16) as u8, (v >> 8) as u8, v as u8)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn every_colour_gets_a_bar_row_in_bigger_palettes() {
+        let mut cacher = BigCacher::new();
+        let font = Font::new();
+        for n in [33, 55, 64, 65, 100, 128, 150] {
+            let pal = distinct(n);
+            assert_eq!(pal.iter().collect::<std::collections::HashSet<_>>().len(), n);
+            let (_, layout) = render(&pal, 6503.51, false, &mut cacher, &font);
+            let rows = layout.targets.iter().filter(|t| t.chart == Chart::LiChr).count();
+            assert_eq!(rows, n, "{} colours, {} rows", n, rows);
+            let region = layout.regions.iter().find(|r| r.chart == Chart::LiChr).unwrap();
+            for t in layout.targets.iter().filter(|t| t.chart == Chart::LiChr) {
+                assert!(t.y + t.h <= region.y + region.h, "row {} spills out at n={}", t.index, n);
+            }
+        }
+    }
 }

@@ -14,7 +14,7 @@ The page shows censor's full analysis sheet for your palette: close colours, int
 - **LI/CHR bars** (one row per colour, lightness on the left, chroma on the right): click a colour to change its **lightness** and **chroma (saturation)**. Its hue stays the same.
 - **Current palette** strip, right under the sheet: click a colour to type exact **R, G, B** or **hex** values.
 
-Hover either chart and it lights up with a moving dashed outline, and the colour under the cursor gets a ring and its hex code, so you can see what you're about to click.
+Hover either chart and it lights up with a moving dashed outline, and the colour under the cursor gets a ring and its hex code, so you can see what you're about to click. While you edit a colour, it stays outlined in the chart you picked it from and in the palette strip.
 
 The **internal similarity** score is printed in the sheet's header, next to the colour count. Lower means the colours are spread more evenly; censor's author found typical Lospec palettes score between 0.4 and 1.9.
 
@@ -33,6 +33,7 @@ The **internal similarity** score is printed in the sheet's header, next to the 
 - If a lightness, hue or chroma change asks for a colour outside sRGB, the app keeps the lightness and hue you asked for and lowers chroma until the colour fits, and the editor tells you.
 - The app analyses under a **D65** white point, the white a monitor shows. censor itself defaults to 5500 K, which is a little warmer, so colours that look neutral on screen read slightly blue there. You can switch between D65, 5500 K and D50 under **White point**. Changing it doesn't change your colours and isn't part of the undo history.
 - The Current palette strip keeps every colour on one row while each swatch can stay at least as wide as DawnBringer 32's swatches on a 412px-wide phone (about 12px). Longer palettes, or narrower screens, wrap onto more rows instead of shrinking the swatches further.
+- The LI/CHR bars have room for 199 colours. In a bigger palette the remaining colours don't get a bar, but you can still edit them from the LI-HUE plot or the palette strip.
 - A palette can't contain the same colour twice, so an edit that would duplicate another colour is refused.
 - Everything runs in your browser and nothing you load or edit is uploaded. The page fetches its fonts from Google Fonts, and palettes from Lospec when you ask it to.
 
@@ -46,6 +47,7 @@ What this project adds:
 - An inverse of censor's CAM16-UCS conversion, so values read off the charts can be turned back into colours (`src/edit.rs`).
 - A record of where each colour is drawn in the LI-HUE plot and LI/CHR bars, for clicking (`src/layout.rs`).
 - The internal similarity score in the sheet header.
+- A fix to the LI/CHR bars: censor sized each row without its 1px gap, so palettes of about 47 colours or more lost their last colours from the chart.
 - The editing session with full undo and redo, and the exports (`web/src/session.rs`).
 - The web page (`www/`).
 
