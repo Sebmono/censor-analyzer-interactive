@@ -1,0 +1,157 @@
+import { test, expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+
+const hexes = (page) => page.evaluate(() => window.censorApp.hexes());
+
+async function ready(page) {
+  await page.goto('/');
+  await expect(page.locator('#sheet')).toHaveAttribute('data-ready', 'true');
+}
+
+async function openPopup(page, chart, index) {
+  await page.locator(`.target[data-chart="${chart}"][data-index="${index}"]`).click({ force: true });
+  await expect(page.locator('#popup')).toBeVisible();
+  await expect(page.locator('#popup')).toHaveAttribute('data-chart', chart);
+}
+
+test('renders the sheet with the internal similarity in the header', async ({ page }) => {
+  await ready(page);
+  const blank = await page.evaluate(() => {
+    const c = document.getElementById('sheet');
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    return d.every((v, i) => i % 4 === 3 || v === d[i % 4]);
+  });
+  expect(blank).toBe(false);
+  const iss = await page.evaluate(() => window.censorApp.iss());
+  expect(iss).toBeGreaterThan(0);
+  await expect(page.locator('#sheet')).toHaveAttribute('data-iss', iss.toFixed(2));
+});
+
+test('only the LI-HUE plot and the LI/CHR bars are interactive', async ({ page }) => {
+  await ready(page);
+  await expect(page.locator('.region')).toHaveCount(2);
+  await expect(page.locator('.target[data-chart="lihue"]')).toHaveCount(32);
+  await expect(page.locator('.target[data-chart="lichr"]')).toHaveCount(32);
+});
+
+test('hovering a chart highlights it and the colour under the cursor', async ({ page }) => {
+  await ready(page);
+  const region = page.locator('.region[data-chart="lihue"]');
+  await expect(region).not.toHaveClass(/is-hot/);
+  const target = page.locator('.target[data-chart="lihue"][data-index="5"]');
+  await target.hover({ force: true });
+  await expect(region).toHaveClass(/is-hot/);
+  await expect(page.locator('.target.is-hover')).toHaveCount(1);
+  await page.mouse.move(2, 2);
+  await expect(region).not.toHaveClass(/is-hot/);
+});
+
+test('LI-HUE popup edits lightness and hue; Enter applies', async ({ page }) => {
+  await ready(page);
+  const before = await hexes(page);
+  await openPopup(page, 'lihue', 5);
+  await expect(page.locator('#pop-lightness')).toBeVisible();
+  await expect(page.locator('#pop-hue')).toBeVisible();
+  await expect(page.locator('#pop-chroma')).toBeHidden();
+  await page.locator('#pop-lightness').fill('40');
+  await page.locator('#pop-lightness').press('Enter');
+  await expect(page.locator('#popup')).toBeHidden();
+  const after = await hexes(page);
+  expect(after[5]).not.toBe(before[5]);
+  expect(after.filter((h, i) => h !== before[i])).toHaveLength(1);
+});
+
+test('Escape closes a popup without changing anything', async ({ page }) => {
+  await ready(page);
+  const before = await hexes(page);
+  await openPopup(page, 'lihue', 7);
+  await page.locator('#pop-hue').fill('200');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#popup')).toBeHidden();
+  expect(await hexes(page)).toEqual(before);
+});
+
+test('LI/CHR popup edits by RGB and by lightness/chroma; the button applies', async ({ page }) => {
+  await ready(page);
+  await openPopup(page, 'lichr', 9);
+  for (const id of ['#pop-lightness', '#pop-chroma', '#pop-r', '#pop-g', '#pop-b', '#pop-hex']) {
+    await expect(page.locator(id)).toBeVisible();
+  }
+  await expect(page.locator('#pop-hue')).toBeHidden();
+  await page.locator('#pop-r').fill('10');
+  await page.locator('#pop-g').fill('120');
+  await page.locator('#pop-b').fill('130');
+  await expect(page.locator('#pop-hex')).toHaveValue('#0a7882');
+  await page.locator('#pop-apply').click();
+  expect((await hexes(page))[9]).toBe('0a7882');
+
+  await openPopup(page, 'lichr', 9);
+  await page.locator('#pop-chroma').fill('0');
+  await page.locator('#pop-chroma').press('Enter');
+  // Chroma 0 is neutral for the analysis white point (5500 K by default),
+  // which is not R = G = B on an sRGB screen, so check the measured chroma.
+  const grey = (await hexes(page))[9];
+  const chroma = await page.evaluate((h) => JSON.parse(window.censorApp.describe(h)).chroma, grey);
+  expect(chroma).toBeLessThan(1.5);
+});
+
+test('Ctrl+Z undoes back to the start and Ctrl+Y redoes', async ({ page }) => {
+  await ready(page);
+  const start = await hexes(page);
+  const steps = [];
+  for (const [i, l] of [[3, '30'], [12, '70'], [20, '55']]) {
+    await openPopup(page, 'lihue', i);
+    await page.locator('#pop-lightness').fill(l);
+    await page.locator('#pop-lightness').press('Enter');
+    steps.push(await hexes(page));
+  }
+  await expect(page.locator('#undo')).toBeEnabled();
+  for (let k = steps.length - 2; k >= -1; k--) {
+    await page.keyboard.press('Control+z');
+    expect(await hexes(page)).toEqual(k >= 0 ? steps[k] : start);
+  }
+  await expect(page.locator('#undo')).toBeDisabled();
+  for (const s of steps) {
+    await page.keyboard.press('Control+y');
+    expect(await hexes(page)).toEqual(s);
+  }
+  await expect(page.locator('#redo')).toBeDisabled();
+});
+
+test('a duplicate colour is refused with a message', async ({ page }) => {
+  await ready(page);
+  const before = await hexes(page);
+  await openPopup(page, 'lichr', 1);
+  await page.locator('#pop-hex').fill('#' + before[0]);
+  await page.locator('#pop-apply').click();
+  await expect(page.locator('#pop-note')).toContainText('already');
+  expect(await hexes(page)).toEqual(before);
+});
+
+test('exports a 32x PNG and Lospec JSON', async ({ page }) => {
+  await ready(page);
+  const pal = await hexes(page);
+  await page.locator('#palette-name').fill('My palette');
+
+  const [png] = await Promise.all([page.waitForEvent('download'), page.locator('#export-png').click()]);
+  expect(png.suggestedFilename()).toBe('my-palette.png');
+  const bytes = await readFile(await png.path());
+  expect(bytes.readUInt32BE(16)).toBe(32 * pal.length);
+  expect(bytes.readUInt32BE(20)).toBe(32);
+
+  const [json] = await Promise.all([page.waitForEvent('download'), page.locator('#export-json').click()]);
+  expect(json.suggestedFilename()).toBe('my-palette.json');
+  const data = JSON.parse(await readFile(await json.path(), 'utf8'));
+  expect(data).toEqual({ name: 'My palette', author: '', colors: pal });
+});
+
+test('pasting a hex list loads a new palette, and that is undoable', async ({ page }) => {
+  await ready(page);
+  const start = await hexes(page);
+  await page.locator('#hex-input').fill('#000000, #ff0000\n00ff00 0000ff');
+  await page.locator('#load-hex').click();
+  expect(await hexes(page)).toEqual(['000000', 'ff0000', '00ff00', '0000ff']);
+  await expect(page.locator('.target[data-chart="lihue"]')).toHaveCount(4);
+  await page.keyboard.press('Control+z');
+  expect(await hexes(page)).toEqual(start);
+});

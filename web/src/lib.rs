@@ -77,6 +77,12 @@ impl App {
         .to_string()
     }
 
+    /// `{lightness, chroma, hue}` of any `#rrggbb` colour.
+    pub fn describe(&self, hex: &str) -> Result<String, JsError> {
+        let j = self.session.describe(parse_hex(hex).map_err(err)?);
+        Ok(json!({ "lightness": j.J, "chroma": j.C, "hue": j.h }).to_string())
+    }
+
     /// Colour `i` with new lightness and hue: `{hex, chromaReduced}`.
     pub fn preview_li_hue(&self, i: usize, lightness: f32, hue: f32) -> String {
         let e = self.session.preview_li_hue(i, lightness, hue);

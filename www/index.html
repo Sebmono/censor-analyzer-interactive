@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Censor Analyzer Interactive</title>
+<meta name="description" content="Edit a pixel-art palette directly on censor's palette analysis sheet: click a colour in the LI-HUE plot or the LI/CHR bars, adjust it, and the whole analysis updates.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Silkscreen&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="bar">
+  <h1>Censor Analyzer <span>Interactive</span></h1>
+  <div class="history" role="group" aria-label="History">
+    <button id="undo" type="button" disabled title="Undo (Ctrl+Z)">Undo</button>
+    <button id="redo" type="button" disabled title="Redo (Ctrl+Y)">Redo</button>
+    <span id="changes" aria-live="polite">No changes yet</span>
+  </div>
+  <div class="export" role="group" aria-label="Export">
+    <label class="name">Palette name <input id="palette-name" type="text" value="DawnBringer 32" autocomplete="off"></label>
+    <button id="export-png" type="button">Save PNG (32x)</button>
+    <button id="export-json" type="button">Save JSON</button>
+  </div>
+</header>
+
+<main class="work">
+  <section class="sheet-col" aria-label="Palette analysis">
+    <div id="stage" class="stage">
+      <canvas id="sheet" width="640" height="432" aria-label="Palette analysis sheet"></canvas>
+      <div id="overlay" class="overlay"></div>
+      <div id="popup" class="popup" role="dialog" aria-modal="false" aria-labelledby="pop-title" hidden>
+        <div class="pop-head">
+          <h2 id="pop-title">Edit colour</h2>
+          <div class="swatches">
+            <span class="sw" id="pop-old" title="Current colour"></span>
+            <span class="sw" id="pop-new" title="New colour"></span>
+          </div>
+        </div>
+        <div class="field" data-for="lightness">
+          <label for="pop-lightness">Lightness</label>
+          <input id="pop-lightness-range" type="range" min="0" max="100" step="0.1" aria-label="Lightness slider">
+          <input id="pop-lightness" type="number" min="0" max="100" step="0.1">
+        </div>
+        <div class="field" data-for="hue">
+          <label for="pop-hue">Hue</label>
+          <input id="pop-hue-range" type="range" min="0" max="360" step="0.5" aria-label="Hue slider">
+          <input id="pop-hue" type="number" min="0" max="360" step="0.5">
+        </div>
+        <div class="field" data-for="chroma">
+          <label for="pop-chroma">Chroma (saturation)</label>
+          <input id="pop-chroma-range" type="range" min="0" max="120" step="0.1" aria-label="Chroma slider">
+          <input id="pop-chroma" type="number" min="0" max="120" step="0.1">
+        </div>
+        <div class="rgb" data-for="rgb">
+          <label>R <input id="pop-r" type="number" min="0" max="255" step="1"></label>
+          <label>G <input id="pop-g" type="number" min="0" max="255" step="1"></label>
+          <label>B <input id="pop-b" type="number" min="0" max="255" step="1"></label>
+          <label>Hex <input id="pop-hex" type="text" maxlength="7" spellcheck="false" autocomplete="off"></label>
+        </div>
+        <p id="pop-note" class="note" aria-live="polite"></p>
+        <div class="pop-actions">
+          <button id="pop-cancel" type="button">Cancel</button>
+          <button id="pop-apply" type="button" class="primary">Apply</button>
+        </div>
+      </div>
+    </div>
+    <p class="hint">Hover the <b>LI-HUE</b> plot or the <b>LI/CHR</b> bars on the right, then click a colour to edit it. Ctrl+Z undoes, Ctrl+Y redoes.</p>
+    <p id="message" class="message" role="status" aria-live="polite">Loading the analyser…</p>
+  </section>
+
+  <aside class="side" aria-label="Palette input">
+    <h2>Load a palette</h2>
+    <div class="block">
+      <label for="hex-input">Hex colours</label>
+      <textarea id="hex-input" rows="4" spellcheck="false" placeholder="#3f3f74 #45283c #663931 …"></textarea>
+      <button id="load-hex" type="button">Load colours</button>
+    </div>
+    <div class="block">
+      <label for="lospec-slug">Lospec palette</label>
+      <div class="row">
+        <input id="lospec-slug" type="text" placeholder="dawnbringer-32 or its URL" spellcheck="false" autocomplete="off">
+        <button id="load-lospec" type="button">Load</button>
+      </div>
+    </div>
+    <div class="block">
+      <label for="image-input">From an image</label>
+      <input id="image-input" type="file" accept="image/png,image/gif,image/webp,image/jpeg">
+      <p class="small">Every opaque pixel colour becomes a palette entry, up to 256.</p>
+    </div>
+    <div class="block">
+      <label for="white-point">White point</label>
+      <select id="white-point">
+        <option value="5500">5500 K (censor default)</option>
+        <option value="5000">D50</option>
+        <option value="6503.51">D65 (monitor white)</option>
+      </select>
+    </div>
+    <h2>Current palette</h2>
+    <ol id="swatch-list" class="swatch-list"></ol>
+  </aside>
+</main>
+
+<footer class="foot">
+  <p>The analysis is <a href="https://github.com/Quickmarble/censor">censor</a> by Quickmarble (MIT), compiled to WebAssembly. Editing, history and export added in <a href="https://github.com/Sebmono/censor-analyzer-interactive">censor-analyzer-interactive</a>.</p>
+</footer>
+</body>
+</html>

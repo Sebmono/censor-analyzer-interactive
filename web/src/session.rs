@@ -92,6 +92,11 @@ impl Session {
         ColourInfo { hex: hex(c), r: c.r, g: c.g, b: c.b, J: j.J, C: j.C, h: j.h }
     }
 
+    /// Lightness, chroma and hue of any colour, as the charts measure them.
+    pub fn describe(&self, rgb: RGB255) -> Jch {
+        jch_of(rgb, &self.ill())
+    }
+
     /// Colour `i` with new lightness and hue, keeping its chroma.
     pub fn preview_li_hue(&self, i: usize, J: f32, h: f32) -> Edited {
         let C = self.info(i).C;
@@ -330,5 +335,12 @@ mod tests {
         s.set_temperature(6503.51);
         assert!(!s.can_undo());
         assert!((s.iss() - Palette::new(s.colours().to_vec(), &CAT16Illuminant::new(CIExy::from_T(6503.51)), false).internal_similarity()).abs() < 1e-6);
+    }
+
+    #[test]
+    fn describe_reads_any_colour() {
+        let s = start();
+        let d = s.describe(RGB255::new(0xac, 0x32, 0x32));
+        assert_eq!(d, jch_of(RGB255::new(0xac, 0x32, 0x32), &CAT16Illuminant::new(CIExy::from_T(5500.))));
     }
 }

@@ -1,0 +1,13 @@
+{
+  "name": "censor-analyzer-interactive",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bash scripts/build-web.sh",
+    "serve": "node scripts/serve.mjs",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}
