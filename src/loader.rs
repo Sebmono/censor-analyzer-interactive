@@ -1,11 +1,13 @@
 #[cfg(not(target_arch = "wasm32"))]
 use ureq;
+#[cfg(not(target_arch = "wasm32"))]
 use img_parts::{png::Png, jpeg::Jpeg, ImageICC};
 
 #[cfg(not(target_arch = "wasm32"))]
 use image::io::Reader as ImageReader;
 
 use crate::colour::*;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::metadata;
 
 use std::collections::HashSet;
@@ -67,11 +69,17 @@ impl std::fmt::Display for LoadError {
         match self {
             Self::InvalidHexLength => { write!(f, "Invalid hex colour length") }
             Self::NonHexCharacters => { write!(f, "Invalid characters in hex colour") }
+            #[cfg(not(target_arch = "wasm32"))]
             Self::FileOpen(ref e) => { e.fmt(f) }
+            #[cfg(not(target_arch = "wasm32"))]
             Self::FileRead(ref e) => { e.fmt(f) }
+            #[cfg(not(target_arch = "wasm32"))]
             Self::NetworkError(ref e) => { e.fmt(f) }
+            #[cfg(not(target_arch = "wasm32"))]
             Self::InvalidEncoding(ref e) => { e.fmt(f) }
+            #[cfg(not(target_arch = "wasm32"))]
             Self::ImageEncoding(ref e) => { e.fmt(f) }
+            #[cfg(not(target_arch = "wasm32"))]
             Self::NotFound => { write!(f, "Palette not found") }
         }
     }
@@ -93,6 +101,7 @@ impl LoadedImage {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn load_image(filename: String) -> Result<LoadedImage, LoadError> {
     let image = ImageReader::open(&filename)
         .map_err(|e| LoadError::FileOpen(e))?

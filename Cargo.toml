@@ -1,3 +1,6 @@
+[workspace]
+members = [".", "web"]
+
 [package]
 name = "censor-analyser"
 version = "0.6.0"
@@ -11,6 +14,10 @@ readme = "README.md"
 edition = "2018"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+[lib]
+name = "censor_analyser"
+path = "src/lib.rs"
+
 [[bin]]
 name = "censor"
 path = "src/main.rs"
@@ -21,20 +28,15 @@ const_format = "0.2.17"
 escape_string = "0.1.1"
 clap = "2.33.3"
 image = "0.23.14"
-directories = "3.0.2"
 serde = { version = "1.0.127", features = ["derive"] }
 bincode = "1.3.3"
 img-parts = "0.2.3"
 vpsearch = "2.0.1"
 crossbeam-channel = "0.5.1"
 crossbeam-utils = "0.8.5"
-rand = "0.8.4"
-text_io = "0.1.9"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 ureq = "2.1.1"
-
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-stdweb = "0.4.20"
-console_error_panic_hook = "0.1.6"
-hex = "0.4.3"
+rand = "0.8.4"
+directories = "3.0.2"
+text_io = "0.1.9"

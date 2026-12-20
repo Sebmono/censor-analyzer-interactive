@@ -1,86 +1,27 @@
 #![allow(non_snake_case)]
 
-mod util;
-mod colour;
-mod palette;
-mod text;
-mod cache;
-mod graph;
-mod widget;
-mod analyse;
-mod loader;
-#[cfg(not(target_arch = "wasm32"))]
-mod daemon;
-mod web;
-mod metadata;
-mod dither;
-
-#[cfg(target_arch = "wasm32")]
-use stdweb;
-
 use image::RgbImage;
 use img_parts::{png::Png, ImageICC};
 use text_io::scan;
 
-use crate::colour::*;
-use crate::palette::*;
-use crate::text::Font;
-use crate::cache::*;
-use crate::analyse::*;
-use crate::loader::*;
-use crate::dither::*;
+use censor_analyser::colour::*;
+use censor_analyser::palette::*;
+use censor_analyser::text::Font;
+use censor_analyser::cache::*;
+use censor_analyser::analyse::*;
+use censor_analyser::loader::*;
+use censor_analyser::dither::*;
 
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 use std::rc::Rc;
 
-// TODO: WASM integration
 // TODO: colour blindness widgets!
 // TODO: image from URL loader
 
-#[cfg(target_arch = "wasm32")]
-fn main() {
-    std::panic::set_hook(Box::new(console_error_panic_hook::hook));
-    stdweb::initialize();
-    let hex_list = match web::read_storage("input") {
-        Some(hex_list) => { hex_list }
-        None => {
-            eprintln!("Analyser: couldn't read `input` from session storage");
-            return;
-        }
-    };
-    let hex_list: Vec<String> = hex_list.split(',')
-        .map(|s| String::from(s))
-        .collect();
-    let result = load_from_hex(&hex_list);
-    let palette = match result {
-        Ok(x) => { x }
-        Err(e) => {
-            eprintln!("Error while getting palette: {}", e);
-            return;
-        }
-    };
-    match check_palette(&palette.colours) {
-        Ok(_) => {}
-        Err(e) => {
-            eprintln!("Error while validating palette: {}", e);
-            return;
-        }
-    }
-
-    let font = Font::new();
-    let mut cacher = BigCacher::init(false);
-    let T = 5500.;
-    let cache = cacher.at(T);
-
-    let grey_ui = false;
-
-    analyse(&palette, T, cache, &font, grey_ui, "output".into(), true);
-}
-
 #[cfg(not(target_arch = "wasm32"))]
 fn main() {
-    let app = metadata::cmd_parser();
+    let app = censor_analyser::metadata::cmd_parser();
     let matches = app.get_matches();
 
     if let Some(matches) = matches.subcommand_matches("analyse") {
@@ -239,7 +180,7 @@ fn main_daemon<'a>(matches: &clap::ArgMatches<'a>) {
             std::process::exit(1);
         }
     };
-    match daemon::run(port, verbose) {
+    match censor_analyser::daemon::run(port, verbose) {
         Ok(()) => { std::process::exit(0); }
         Err(e) => {
             eprintln!("Daemon error: {}", e);

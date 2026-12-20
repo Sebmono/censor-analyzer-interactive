@@ -1,2 +1,6 @@
 /target
 /test
+/www/pkg/
+/node_modules/
+/test-results/
+/playwright-report/

@@ -1,5 +1,7 @@
 use serde::{Serialize, Deserialize};
+#[cfg(not(target_arch = "wasm32"))]
 use bincode;
+#[cfg(not(target_arch = "wasm32"))]
 use directories::ProjectDirs;
 use crossbeam_channel::{Receiver, Sender};
 
@@ -120,6 +122,7 @@ impl BigCacher {
         }
         return data;
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn save(&self) -> std::io::Result<()> {
         use std::io::{Error, ErrorKind};
         let dirs = ProjectDirs::from("app", "Quickmarble", "censor")
@@ -135,6 +138,7 @@ impl BigCacher {
             )?;
         std::fs::write(cache_file, encoded)
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn load() -> std::io::Result<Self> {
         use std::io::{Error, ErrorKind};
         let dirs = ProjectDirs::from("app", "Quickmarble", "censor")
@@ -154,6 +158,7 @@ impl BigCacher {
             return Ok(Self::new());
         }
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn init(verbose: bool) -> Self {
         match Self::load() {
             Ok(x) => { x }

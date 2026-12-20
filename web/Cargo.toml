@@ -1,0 +1,14 @@
+[package]
+name = "censor-web"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Browser build of the censor palette analyser, with interactive editing"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+censor-analyser = { path = ".." }
+wasm-bindgen = "=0.2.130"

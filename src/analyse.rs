@@ -1,7 +1,9 @@
+#[cfg(not(target_arch = "wasm32"))]
 use crossbeam_channel::{Receiver, Sender};
 
 use crate::colour::*;
 use crate::palette::*;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::loader::LoadedPalette;
 use crate::text::*;
 use crate::graph::*;
@@ -10,9 +12,12 @@ use crate::widget::*;
 use crate::metadata;
 
 use std::f32::consts::PI;
-use std::sync::{Arc, RwLock};
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::Arc;
+use std::sync::RwLock;
 use std::rc::Rc;
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn analyse_multithreaded(
             colours: &LoadedPalette, T: f32,
             cp_req_send: Sender<()>, cp_recv: Receiver<MultithreadedCacheProvider>,
@@ -141,6 +146,7 @@ pub fn analyse_multithreaded(
     graph.save(fname).unwrap();
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn analyse_singlethreaded<CP: CacheProvider, C: AsRef<RwLock<CP>>+Clone, FR: AsRef<Font>+Clone>(
             colours: &LoadedPalette, T: f32,
             cache: C, font: FR, grey_ui: bool,
