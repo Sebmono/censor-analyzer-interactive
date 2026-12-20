@@ -150,39 +150,44 @@ h1 span { color: var(--ink-2); }
   .region.is-hot { animation: none; }
 }
 
+.sheet-col { position: relative; }
 .popup {
   position: absolute;
   z-index: 10;
   width: 320px;
-  padding: 14px;
+  padding: 10px 12px 12px;
   background: var(--panel);
   border: 1px solid #000;
   box-shadow: 0 0 0 1px var(--line), 0 12px 32px rgba(0, 0, 0, .45);
 }
 .popup[hidden] { display: none; }
-.pop-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-.popup h2 { margin: 0; font-size: 17px; }
-.swatches { display: flex; border: 1px solid #000; }
-.sw { width: 40px; height: 28px; display: block; }
+/* Phones: under the sheet and the palette strip, in the page flow. */
+.popup.docked { position: static; width: auto; max-width: calc(640px * var(--scale)); margin: 10px auto 0; }
+.pop-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.popup h2 { margin: 0; font-size: 16px; line-height: 1.3; }
+.swatches { display: flex; flex: none; border: 1px solid #000; }
+.sw { width: 32px; height: 24px; display: block; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
 .field {
   display: grid;
-  grid-template-columns: 1fr 80px;
+  grid-template-columns: minmax(0, 1fr) 56px;
   grid-template-areas: "label label" "range num";
-  gap: 2px 10px;
-  margin-bottom: 8px;
+  align-items: center;
+  gap: 0 6px;
 }
-.field label { grid-area: label; color: var(--ink-2); font-size: 15px; }
-.field input[type=range] { grid-area: range; accent-color: #fff; }
-.field input[type=number] { grid-area: num; width: 80px; }
 .field[hidden], .rgb[hidden] { display: none; }
-.rgb { display: grid; grid-template-columns: repeat(3, 1fr) 1.6fr; gap: 6px; margin: 4px 0 8px; }
-.rgb label { display: grid; gap: 2px; color: var(--ink-2); font-size: 14px; }
-.rgb input { width: 100%; padding-inline: 6px; }
-.rgb input[type=number] { appearance: textfield; -moz-appearance: textfield; }
-.rgb input[type=number]::-webkit-inner-spin-button,
-.rgb input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.note { min-height: 1.5em; margin: 4px 0 10px; font-size: 14px; color: #fff; }
-.pop-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.field label { grid-area: label; color: var(--ink-2); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.field input[type=range] { grid-area: range; width: 100%; margin: 0; accent-color: #fff; }
+.field input[type=number] { grid-area: num; width: 56px; padding: 3px 4px; text-align: right; }
+.popup input[type=number] { appearance: textfield; -moz-appearance: textfield; }
+.popup input[type=number]::-webkit-inner-spin-button,
+.popup input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.rgb { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.6fr); gap: 6px; margin-top: 6px; }
+.rgb label { display: grid; gap: 0; color: var(--ink-2); font-size: 13px; }
+.rgb input { width: 100%; padding: 3px 5px; }
+.note { margin: 6px 0 0; font-size: 14px; color: #fff; }
+.note:empty { display: none; }
+.pop-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 
 .hint { max-width: 1280px; margin: 12px auto 0; color: var(--ink-2); }
 .message { max-width: 1280px; margin: 6px auto 0; min-height: 1.5em; font-weight: 700; }
@@ -198,14 +203,14 @@ h1 span { color: var(--ink-2); }
 .small { margin: 0; color: var(--ink-2); font-size: 14px; }
 .swatch-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(24px, 1fr));
-  gap: 0;
-  margin: 0;
+  grid-template-columns: repeat(var(--cols, 32), minmax(0, 1fr));
+  width: min(100%, calc(640px * var(--scale)));
+  margin: 8px auto 0;
   padding: 0;
   list-style: none;
   border: 1px solid #000;
 }
-.swatch-list li { aspect-ratio: 1; }
+.swatch-list li { height: 22px; }
 
 .foot { padding: 8px max(16px, 3vw) 28px; color: var(--ink-2); font-size: 14px; }
 .foot p { max-width: 70ch; margin: 0; }

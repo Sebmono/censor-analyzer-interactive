@@ -94,7 +94,9 @@ function updateChrome() {
   $('redo').disabled = !app.can_redo();
   const n = app.changes();
   $('changes').textContent = n === 0 ? 'No changes yet' : n === 1 ? '1 change' : `${n} changes`;
-  $('swatch-list').replaceChildren(...app.hexes().map((h) => {
+  const list = $('swatch-list');
+  list.style.setProperty('--cols', Math.min(32, app.hexes().length));
+  list.replaceChildren(...app.hexes().map((h) => {
     const li = document.createElement('li');
     li.style.background = `#${h}`;
     li.title = `#${h}`;
@@ -194,19 +196,30 @@ function openPopup(chart, index, anchor) {
   $('pop-lightness').select();
 }
 
+const isPhone = () => matchMedia('(max-width: 760px)').matches;
+
 function positionPopup(anchor) {
+  // Phones: dock under the sheet and the palette strip so nothing is hidden.
+  if (isPhone()) {
+    popup.classList.add('docked');
+    popup.style.left = popup.style.top = '';
+    popup.scrollIntoView({ block: 'nearest' });
+    return;
+  }
+  popup.classList.remove('docked');
+  // Elsewhere: beside the colour, preferring its right (past the sheet's
+  // edge if need be) so the chart stays visible, within the window.
+  const col = popup.offsetParent.getBoundingClientRect();
   const s = stage.getBoundingClientRect();
   const a = anchor.getBoundingClientRect();
   const w = popup.offsetWidth;
   const h = popup.offsetHeight;
-  // Prefer the right of the colour, even past the sheet's edge, so the chart
-  // being edited stays visible; fall back to its left; stay in the window.
-  const maxLeft = document.documentElement.clientWidth - s.left - w - 8;
-  let left = a.right - s.left + 16;
-  if (left > maxLeft) left = a.left - s.left - w - 16;
-  left = clamp(left, -s.left + 8, Math.max(-s.left + 8, maxLeft));
-  const top = clamp(a.top - s.top - h / 2, 0, Math.max(0, s.height - h));
-  popup.style.left = `${left}px`;
+  const minLeft = 8 - col.left;
+  const maxLeft = Math.max(minLeft, document.documentElement.clientWidth - col.left - w - 8);
+  let left = a.right - col.left + 16;
+  if (left > maxLeft) left = a.left - col.left - w - 16;
+  const top = clamp(a.top - col.top - h / 2, s.top - col.top, Math.max(s.top - col.top, s.bottom - col.top - h));
+  popup.style.left = `${clamp(left, minLeft, maxLeft)}px`;
   popup.style.top = `${top}px`;
 }
 
@@ -381,7 +394,7 @@ $('export-json').addEventListener('click', () =>
 
 try {
   await init();
-  app = new App(START_PALETTE, 5500);
+  app = new App(START_PALETTE, parseFloat($('white-point').value));
   window.censorApp = app;
   render();
   say('');

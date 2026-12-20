@@ -155,3 +155,38 @@ test('pasting a hex list loads a new palette, and that is undoable', async ({ pa
   await page.keyboard.press('Control+z');
   expect(await hexes(page)).toEqual(start);
 });
+
+test('opens with the D65 white point', async ({ page }) => {
+  await ready(page);
+  await expect(page.locator('#white-point')).toHaveValue('6503.51');
+  expect(await page.evaluate(() => window.censorApp.temperature())).toBeCloseTo(6503.51, 1);
+});
+
+test('the current palette sits directly under the sheet', async ({ page }) => {
+  await ready(page);
+  await expect(page.locator('#stage + #swatch-list')).toHaveCount(1);
+  await expect(page.locator('#swatch-list li')).toHaveCount(32);
+});
+
+test('popup fields share a row: lightness beside hue, lightness beside chroma', async ({ page }) => {
+  await ready(page);
+  const top = (sel) => page.locator(sel).evaluate((e) => Math.round(e.getBoundingClientRect().top));
+  await openPopup(page, 'lihue', 5);
+  expect(await top('#pop-lightness')).toBe(await top('#pop-hue'));
+  await page.keyboard.press('Escape');
+  await openPopup(page, 'lichr', 5);
+  expect(await top('#pop-lightness')).toBe(await top('#pop-chroma'));
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 400, height: 800 } });
+  test('the popup opens below the sheet instead of over it', async ({ page }) => {
+    await ready(page);
+    await openPopup(page, 'lihue', 5);
+    const stage = await page.locator('#stage').boundingBox();
+    const pop = await page.locator('#popup').boundingBox();
+    expect(pop.y).toBeGreaterThanOrEqual(stage.y + stage.height);
+    expect(pop.x).toBeGreaterThanOrEqual(0);
+    expect(pop.x + pop.width).toBeLessThanOrEqual(400);
+  });
+});

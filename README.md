@@ -20,7 +20,7 @@ The **internal similarity** score is printed in the sheet's header, next to the 
 ## How to use it
 
 1. **Load a palette** from the panel on the right: paste hex codes, type a Lospec palette name (such as `dawnbringer-32`) or its URL, or pick an image (every opaque pixel colour becomes a palette entry, up to 256). The page opens with DawnBringer 32.
-2. **Hover** the LI-HUE plot or the LI/CHR bars, then **click** a colour.
+2. **Hover** the LI-HUE plot or the LI/CHR bars, then **click** a colour. The palette itself is shown as a strip right under the sheet. On a phone, the editor opens below the sheet so it doesn't cover it.
 3. Drag the sliders or type values. The two swatches show the current and the new colour.
 4. Press **Enter** or **Apply** to make the change; **Esc** or **Cancel** to leave it.
 5. **Ctrl+Z** (Cmd+Z on a Mac) undoes the last change and **Ctrl+Y** (Cmd+Y, or Cmd+Shift+Z) redoes it. Every change since the page opened is kept, so you can undo all the way back to where you started. Loading a new palette is a change too.
@@ -30,7 +30,7 @@ The **internal similarity** score is printed in the sheet's header, next to the 
 
 - Lightness, chroma and hue are measured the way censor measures them: CAM16-UCS, under the chosen white point. They are not HSL or HSB values, so they won't match the numbers in Aseprite or Photoshop.
 - If a lightness or hue change asks for a colour outside sRGB, the app keeps the lightness and hue you asked for and lowers chroma until the colour fits, and the popup tells you.
-- censor's default white point is 5500 K, a little warmer than a monitor's white, so colours that look neutral on screen can read slightly blue. Pick **D65 (monitor white)** under **White point** to analyse the palette as a screen shows it. Changing the white point doesn't change your colours and isn't part of the undo history.
+- The app analyses under a **D65** white point, the white a monitor shows. censor itself defaults to 5500 K, which is a little warmer, so colours that look neutral on screen read slightly blue there. You can switch between D65, 5500 K and D50 under **White point**. Changing it doesn't change your colours and isn't part of the undo history.
 - A palette can't contain the same colour twice, so an edit that would duplicate another colour is refused.
 - Everything runs in your browser and nothing you load or edit is uploaded. The page fetches its fonts from Google Fonts, and palettes from Lospec when you ask it to.
 
